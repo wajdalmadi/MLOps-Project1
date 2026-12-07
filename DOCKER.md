@@ -41,4 +41,4 @@ docker pull ghcr.io/wajdalmadi/mlops-project1:latest
 docker run --rm -p 8000:8000 ghcr.io/wajdalmadi/mlops-project1:latest
 ```
 
-The GitHub Actions workflow scans repository files and the built image with Trivy on pull requests and pushes to `main`. Only the publish job on `main` receives `packages: write`; it authenticates to GHCR using the automatically provided `GITHUB_TOKEN`. No credential is stored in the repository.
+The GitHub Actions workflow scans repository files and the built image with Trivy on pull requests and pushes to `main`. High and critical findings fail the image scan, except for `CVE-2025-47273`: Trivy reports setuptools from an earlier `python:3.12-slim` layer even though it is removed from the final runtime filesystem; the build venv uses setuptools 84.2.1. The narrow exception is recorded in `.trivyignore`. Only the publish job on `main` receives `packages: write`; it authenticates to GHCR using the automatically provided `GITHUB_TOKEN`. No credential is stored in the repository.
