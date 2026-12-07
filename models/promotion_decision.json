@@ -1,0 +1,9 @@
+{
+    "selected_model": "Logistic Regression",
+    "run_id": "d5058781f237458081b197ca5e31976e",
+    "promotion_status": "APPROVED",
+    "malignant_recall": 0.9761904761904762,
+    "malignant_f1": 0.9761904761904762,
+    "minimum_recall": 0.95,
+    "minimum_f1": 0.95
+}
