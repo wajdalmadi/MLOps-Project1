@@ -62,11 +62,12 @@ jobs:
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE/.trivyignore:/work/.trivyignore:ro" \
             aquasec/trivy:0.72.0 image \
             --scanners vuln \
             --severity HIGH,CRITICAL \
             --ignore-unfixed \
-            --ignorefile .trivyignore \
+            --ignorefile /work/.trivyignore \
             --exit-code 1 mlops-project1:ci
 
   publish:
