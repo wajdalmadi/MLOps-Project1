@@ -20,7 +20,7 @@ ENV VIRTUAL_ENV=/opt/venv \
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
-    && python -m pip uninstall -y setuptools \
+    && /usr/local/bin/python -m pip uninstall -y setuptools \
     && groupadd --system app \
     && useradd --system --gid app --create-home app
 
