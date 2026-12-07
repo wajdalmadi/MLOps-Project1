@@ -46,3 +46,7 @@ Run the API tests from the repository root:
 ```bash
 python -m pytest -q
 ```
+
+## Docker
+
+For image build, run, smoke-test, and GHCR pull commands, see [DOCKER.md](DOCKER.md).
