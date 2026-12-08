@@ -16,6 +16,7 @@ The application is deployed on a local Minikube cluster using a Docker image hos
 - kubectl
 - GitHub Container Registry (GHCR)
 - Argo CD
+- Trivy
 
 ### 3. Docker Image
 
@@ -66,6 +67,37 @@ The Deployment configuration includes:
 **Service (`k8s/service.yaml`)**
 
 A ClusterIP Service was created to expose the API internally within the Kubernetes cluster on port 8000.
+
+### 5.1 Container Security Hardening
+
+Additional security settings were applied to the Kubernetes Deployment to reduce container security risks.
+
+The following security controls were configured:
+
+- `runAsNonRoot: true`: Runs the application as a non-root user (UID 999).
+- `allowPrivilegeEscalation: false`: Prevents processes from gaining additional privileges.
+- `readOnlyRootFilesystem: true`: Makes the container root filesystem read-only.
+- `capabilities.drop: ALL`: Removes unnecessary Linux capabilities.
+- `seccompProfile: RuntimeDefault`: Uses the default seccomp security profile.
+
+Since the application may require temporary writable storage, an `emptyDir` volume was mounted at `/tmp`.
+
+This allows temporary file operations while keeping the main container filesystem read-only.
+
+### 5.2 Trivy Security Scanning
+
+Trivy was integrated into the GitHub Actions workflow to scan repository files and the built Docker image.
+
+Both repository scanning and image scanning completed successfully.
+
+The Docker image scan reported the following results:
+
+| Scan Target | Detected Vulnerabilities |
+|---|---:|
+| Debian Operating System | 0 |
+| Python Packages | 0 |
+
+These results represent the findings of the Trivy scan performed during the workflow run.
 
 ### 6. Deploying the Application
 
@@ -203,6 +235,10 @@ The changes were pushed to GitHub and submitted through a Pull Request targeting
 The Breast Cancer Classification API was successfully deployed on Minikube using Kubernetes.
 
 The API endpoints were tested successfully, and Argo CD was configured to synchronize Kubernetes resources from GitHub.
+
+Additional container security controls were applied, including a read-only root filesystem and non-root execution.
+
+Trivy scans completed successfully, reporting zero detected vulnerabilities in the Debian operating system and Python packages in the scanned image.
 
 The self-healing test demonstrated that Argo CD could detect manual configuration changes and automatically restore the desired state defined in Git.
 
