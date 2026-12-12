@@ -368,7 +368,29 @@ It integrates model development, experiment tracking, model promotion, API devel
 
 The resulting system provides a reproducible and structured workflow for managing and serving a machine learning model as an API.
 
----
 
 **Repository:** [MLOps-Project1](https://github.com/wajdalmadi/MLOps-Project1)  
 **Course:** AI381 — Machine Learning Operations
+
+---
+
+## Deployment and GitOps Evidence
+
+The following screenshots provide evidence of the successful Kubernetes deployment, Argo CD synchronization, security scanning, and self-healing test.
+
+**Argo CD Application — Synced and Healthy**
+
+![Argo CD Healthy](screenshots/argocd-healthy.png)
+
+**Kubernetes Deployment, Pod, and Service Status**
+
+![Kubernetes Status](screenshots/kubernetes-status1.png)
+
+**Trivy Security Scan Results**
+
+![Trivy Security Scan](screenshots/trivy-scan.png)
+
+**Argo CD Self-Healing Test**
+
+![Self-Healing](screenshots/self-healing.png)
+
