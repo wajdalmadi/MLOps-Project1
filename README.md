@@ -302,10 +302,10 @@ For complete API usage instructions, refer to [API.md](API.md).
 ## 12. Project Structure
 
 ```text
-## 12. Project Structure
-
-```text
 MLOps-Project1/
+│
+├── .github/
+│   └── workflows/
 │
 ├── app/
 │   ├── main.py
@@ -338,8 +338,6 @@ MLOps-Project1/
 ├── requirements.txt
 └── README.md
 ```
-```
-
 ## 13. Team Contributions
 
 The project was developed collaboratively by four team members:
