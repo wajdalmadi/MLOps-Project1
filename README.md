@@ -1,250 +1,310 @@
+# Breast Cancer Classification — Production-Grade MLOps Project
 
+**Course:** AI381 — Machine Learning Operations (MLOps)  
+**Project:** Project Part 1 — Production-Grade ML Service
 
+## 1. Project Overview
 
-
-
-
-Breast Cancer Classification — Production-Grade MLOps Project
-Course: AI381 — Machine Learning Operations (MLOps)
-Project: Project Part 1 — Production-Grade ML Service
-
-1. Project Overview
 This project implements an end-to-end Machine Learning Operations (MLOps) pipeline for a Breast Cancer Classification service.
 
 The system covers the ML lifecycle, from dataset preparation and model training to experiment tracking, model evaluation, API serving, containerization, automated CI/CD, and Kubernetes deployment using GitOps.
 
-The application provides a REST API that predicts whether a breast cancer tumor is Malignant or Benign based on 30 numerical input features.
+The application provides a REST API that predicts whether a breast cancer tumor is **Malignant** or **Benign** based on 30 numerical input features.
 
-Disclaimer: This project is developed for educational purposes and is not intended for clinical diagnosis or medical decision-making.
+> **Disclaimer:** This project is developed for educational purposes and is not intended for clinical diagnosis or medical decision-making.
 
-2. System Architecture
+## 2. System Architecture
+
 The following diagram illustrates the four main stages of the project:
 
+![MLOps Architecture](architecture.png)
 
+### Architecture Overview
 
-Architecture Overview
-Model Development: Dataset preparation, model training, MLflow experiment tracking, evaluation, and promotion gate.
-CI/CD and Image Publishing: GitHub Actions, automated tests, Trivy security scanning, Docker image building, and publishing to GHCR.
-GitOps Deployment: Kubernetes deployment on Minikube, with Argo CD synchronizing manifests from Git.
-Live Prediction: FastAPI receives prediction requests, validates input features, uses the cached production model, and returns JSON predictions.
-3. Machine Learning Pipeline
-Dataset
+1. **Model Development:** Dataset preparation, model training, MLflow experiment tracking, evaluation, and promotion gate.
+2. **CI/CD and Image Publishing:** GitHub Actions, automated tests, Trivy security scanning, Docker image building, and publishing to GHCR.
+3. **GitOps Deployment:** Kubernetes deployment on Minikube, with Argo CD synchronizing manifests from Git.
+4. **Live Prediction:** FastAPI receives prediction requests, validates input features, uses the cached production model, and returns JSON predictions.
+
+## 3. Machine Learning Pipeline
+
+### Dataset
+
 The project uses the Breast Cancer Wisconsin dataset provided by Scikit-learn.
 
-Samples: 569
-Input features: 30 numerical features
-Target classes: Malignant and Benign
-Target mapping: 0 = Malignant, 1 = Benign
+- **Samples:** 569
+- **Input features:** 30 numerical features
+- **Target classes:** Malignant and Benign
+- **Target mapping:** 0 = Malignant, 1 = Benign
+
 The dataset is divided into training and testing subsets using an 80/20 split, with stratification to preserve class distribution.
 
-Models
+### Models
+
 Two classification models were trained and evaluated:
 
-Logistic Regression with StandardScaler preprocessing.
-Random Forest Classifier.
-Model Evaluation
+- Logistic Regression with StandardScaler preprocessing.
+- Random Forest Classifier.
+
+### Model Evaluation
+
 The following results were obtained on the test set:
 
-Metric	Logistic Regression	Random Forest
-Accuracy	98.25%	95.61%
-Malignant Precision	97.62%	95.12%
-Malignant Recall	97.62%	92.86%
-Malignant F1-score	97.62%	93.98%
+| Metric | Logistic Regression | Random Forest |
+|---|---:|---:|
+| Accuracy | 98.25% | 95.61% |
+| Malignant Precision | 97.62% | 95.12% |
+| Malignant Recall | 97.62% | 92.86% |
+| Malignant F1-score | 97.62% | 93.98% |
+
 Malignant-class recall was considered an important evaluation metric because missing a malignant case is a significant classification concern.
 
 Logistic Regression achieved the stronger overall results in this experiment.
 
-Model Promotion
+### Model Promotion
+
 A promotion gate was implemented to evaluate model performance against predefined criteria before approving a model for production.
 
 The approved model is saved as:
 
-models/production_model.joblib
+`models/production_model.joblib`
 
 The saved artifact includes the preprocessing pipeline and classifier, allowing the API to use the same preprocessing applied during training.
 
-4. Experiment Tracking with MLflow
+## 4. Experiment Tracking with MLflow
+
 MLflow is used to track and manage machine learning experiments.
 
 The experiment records:
 
-Model parameters.
-Evaluation metrics.
-Training runs.
-Model artifacts.
-Experiment name: Breast_Cancer_Classification
+- Model parameters.
+- Evaluation metrics.
+- Training runs.
+- Model artifacts.
 
-Model Registry name: BreastCancerClassifier
+**Experiment name:** `Breast_Cancer_Classification`
 
-The approved model is registered and identified using the approved alias.
+**Model Registry name:** `BreastCancerClassifier`
 
-The API uses the exported production artifact, models/production_model.joblib, rather than querying the MLflow Registry for every prediction request.
+The approved model is registered and identified using the `approved` alias.
 
-5. FastAPI Prediction Service
+The API uses the exported production artifact, `models/production_model.joblib`, rather than querying the MLflow Registry for every prediction request.
+
+## 5. FastAPI Prediction Service
+
 The project provides a REST API built using FastAPI.
 
-Main application: app/main.py
+**Main application:** `app/main.py`
 
-Input schemas: app/schemas.py
+**Input schemas:** `app/schemas.py`
 
-Available Endpoints
-Method	Endpoint	Description
-GET	/health	Checks API and model availability
-POST	/predict	Returns a breast cancer classification prediction
-GET	/docs	Opens interactive Swagger API documentation
-Prediction Input
-The /predict endpoint accepts a JSON object containing a features property with all 30 numerical feature values.
+### Available Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Checks API and model availability |
+| POST | `/predict` | Returns a breast cancer classification prediction |
+| GET | `/docs` | Opens interactive Swagger API documentation |
+
+### Prediction Input
+
+The `/predict` endpoint accepts a JSON object containing a `features` property with all 30 numerical feature values.
 
 Feature names must match the Breast Cancer Wisconsin dataset columns. The API validates the input and arranges values in the model's expected order.
 
 Missing features, unknown features, non-numeric values, and non-finite values are rejected with an appropriate validation error.
 
-Model Loading and Caching
-The API loads models/production_model.joblib when the model is first accessed through /health or /predict. The lru_cache mechanism keeps the loaded model available for subsequent requests, avoiding repeated disk loading.
+### Model Loading and Caching
 
-Example Prediction Response
+The API loads `models/production_model.joblib` when the model is first accessed through `/health` or `/predict`. The `lru_cache` mechanism keeps the loaded model available for subsequent requests, avoiding repeated disk loading.
+
+### Example Prediction Response
+
+```json
 {
   "class_id": 0,
   "label": "Malignant",
   "probability_malignant": 0.9999999938818932
 }
+```
+
 Class mapping:
 
-0: Malignant
-1: Benign
-For additional request and response details, see API.md.
+- `0`: Malignant
+- `1`: Benign
 
-6. Automated Testing
+For additional request and response details, see [API.md](API.md).
+
+## 6. Automated Testing
+
 Automated API tests are implemented using Pytest.
 
-Test directory: tests/
+**Test directory:** `tests/`
 
 The project includes 13 API tests covering service behavior and input validation.
 
 Run the tests using:
 
+```bash
 python -m pytest -q
-7. Docker Containerization
+```
+
+## 7. Docker Containerization
+
 The application is containerized using Docker.
 
 The Dockerfile uses a multi-stage build based on Python 3.12 slim.
 
 The container includes:
 
-FastAPI application.
-Required Python dependencies.
-Production model artifact.
-Health-check configuration.
-Non-root execution.
+- FastAPI application.
+- Required Python dependencies.
+- Production model artifact.
+- Health-check configuration.
+- Non-root execution.
+
 The production model is packaged inside the image so the API can load it without depending on a separate local MLflow installation.
 
-For detailed Docker build and run instructions, see DOCKER.md.
+For detailed Docker build and run instructions, see [DOCKER.md](DOCKER.md).
 
-8. CI/CD and Security Scanning
+## 8. CI/CD and Security Scanning
+
 GitHub Actions automates the project's quality and delivery workflow.
 
-The verify job performs the following steps:
+The `verify` job performs the following steps:
 
-Code linting with Ruff.
-Automated API tests with Pytest.
-Trivy repository filesystem scanning.
-Docker image building.
-Trivy container image scanning.
-After the verify job succeeds, the separate publish job publishes the Docker image to GitHub Container Registry (GHCR) on pushes to the main branch.
+1. Code linting with Ruff.
+2. Automated API tests with Pytest.
+3. Trivy repository filesystem scanning.
+4. Docker image building.
+5. Trivy container image scanning.
 
-The workflow uses the GitHub-provided GITHUB_TOKEN with the required package permissions.
+After the `verify` job succeeds, the separate `publish` job publishes the Docker image to GitHub Container Registry (GHCR) on pushes to the `main` branch.
+
+The workflow uses the GitHub-provided `GITHUB_TOKEN` with the required package permissions.
 
 The project image is published to:
 
-ghcr.io/wajdalmadi/mlops-project1
+`ghcr.io/wajdalmadi/mlops-project1`
 
 The workflow's reported API test result was 13 passing tests. Trivy scan results are specific to the scanned repository and image version.
 
-9. Kubernetes Deployment
+## 9. Kubernetes Deployment
+
 The application is deployed locally using Minikube.
 
-Deployment manifests:
+**Deployment manifests:**
 
-k8s/deployment.yaml
-k8s/service.yaml
+- `k8s/deployment.yaml`
+- `k8s/service.yaml`
+
 The Kubernetes Deployment configures:
 
-One API replica.
-Container port 8000.
-Startup, readiness, and liveness probes.
-Health checks through /health.
+- One API replica.
+- Container port 8000.
+- Startup, readiness, and liveness probes.
+- Health checks through `/health`.
+
 A ClusterIP Service exposes the API internally within the cluster.
 
-Container Security
+### Container Security
+
 The Kubernetes deployment applies additional security settings:
 
-Runs as a non-root user.
-Disables privilege escalation.
-Uses a read-only root filesystem.
-Drops unnecessary Linux capabilities.
-Uses the RuntimeDefault seccomp profile.
-Mounts a writable temporary volume at /tmp.
-10. GitOps with Argo CD
+- Runs as a non-root user.
+- Disables privilege escalation.
+- Uses a read-only root filesystem.
+- Drops unnecessary Linux capabilities.
+- Uses the RuntimeDefault seccomp profile.
+- Mounts a writable temporary volume at `/tmp`.
+
+## 10. GitOps with Argo CD
+
 Argo CD manages the Kubernetes deployment using the GitOps approach.
 
 The Argo CD application configuration is located at:
 
-argocd/application.yaml
+`argocd/application.yaml`
 
 It monitors:
 
-Repository: https://github.com/wajdalmadi/MLOps-Project1.git
-Branch: deployment-gitops
-Path: k8s
-Destination namespace: default
+- **Repository:** `https://github.com/wajdalmadi/MLOps-Project1.git`
+- **Branch:** `deployment-gitops`
+- **Path:** `k8s`
+- **Destination namespace:** `default`
+
 Automated synchronization, pruning, and self-healing are enabled.
 
-Self-Healing Verification
+### Self-Healing Verification
+
 The self-healing mechanism was tested by manually changing the Deployment replica count to two.
 
 Argo CD detected the difference between the live cluster state and the desired configuration in Git, then restored the replica count to one.
 
 The application returned to:
 
-Health: Healthy
-Sync: Synced
+- **Health:** Healthy
+- **Sync:** Synced
+
 This verified that Argo CD was enforcing the desired deployment state.
 
-11. Running the Project Locally
-Prerequisites
-Python 3.12 or compatible Python environment.
-Git.
-Docker (for container execution).
-Minikube and kubectl (for Kubernetes deployment).
-Install Dependencies
+## 11. Running the Project Locally
+
+### Prerequisites
+
+- Python 3.12 or compatible Python environment.
+- Git.
+- Docker (for container execution).
+- Minikube and kubectl (for Kubernetes deployment).
+
+### Install Dependencies
+
 Clone the repository:
 
+```bash
 git clone https://github.com/wajdalmadi/MLOps-Project1.git
 cd MLOps-Project1
+```
+
 Create and activate a virtual environment:
 
+```bash
 python -m venv .venv
+```
+
 On Windows PowerShell:
 
+```powershell
 .\.venv\Scripts\Activate.ps1
+```
+
 Install dependencies:
 
+```bash
 pip install -r requirements.txt
-Start the API
+```
+
+### Start the API
+
 From the repository root:
 
+```bash
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
 Open the interactive API documentation:
 
-http://127.0.0.1:8000/docs
+`http://127.0.0.1:8000/docs`
 
 Check the health endpoint:
 
-http://127.0.0.1:8000/health
+`http://127.0.0.1:8000/health`
 
-For complete API usage instructions, refer to API.md.
+For complete API usage instructions, refer to [API.md](API.md).
 
-12. Project Structure
+## 12. Project Structure
+
+```text
 MLOps-Project1/
 │
 ├── .github/
@@ -280,29 +340,35 @@ MLOps-Project1/
 ├── Dockerfile
 ├── requirements.txt
 └── README.md
-13. Team Contributions
+```
+
+## 13. Team Contributions
+
 The project was developed collaboratively by four team members:
 
-Area	Main Responsibilities
-ML & Data	Dataset preparation, model training, evaluation, MLflow tracking, promotion gate, and model registration
-Backend & Testing	FastAPI service, endpoints, input validation, and automated API tests
-Docker & CI/CD	Dockerfile, GitHub Actions, Trivy scanning, and GHCR publishing
-Deployment & GitOps	Kubernetes manifests, Minikube deployment, Argo CD, and self-healing verification
-14. Limitations
-The project uses a built-in educational dataset.
-Model performance is based on a specific train/test split.
-The deployment environment uses local Minikube rather than a production cloud cluster.
-The service is intended for educational demonstration and is not a clinically validated medical diagnostic system.
-15. Conclusion
+| Area | Main Responsibilities |
+|---|---|
+| ML & Data | Dataset preparation, model training, evaluation, MLflow tracking, promotion gate, and model registration |
+| Backend & Testing | FastAPI service, endpoints, input validation, and automated API tests |
+| Docker & CI/CD | Dockerfile, GitHub Actions, Trivy scanning, and GHCR publishing |
+| Deployment & GitOps | Kubernetes manifests, Minikube deployment, Argo CD, and self-healing verification |
+
+## 14. Limitations
+
+- The project uses a built-in educational dataset.
+- Model performance is based on a specific train/test split.
+- The deployment environment uses local Minikube rather than a production cloud cluster.
+- The service is intended for educational demonstration and is not a clinically validated medical diagnostic system.
+
+## 15. Conclusion
+
 This project demonstrates an end-to-end MLOps workflow for deploying a machine learning classification service.
 
 It integrates model development, experiment tracking, model promotion, API development, automated testing, Docker containerization, security scanning, Kubernetes deployment, and GitOps automation.
 
 The resulting system provides a reproducible and structured workflow for managing and serving a machine learning model as an API.
 
-Repository: MLOps-Project1
-Course: AI381 — Machine Learning Operations
+---
 
-
-
-
+**Repository:** [MLOps-Project1](https://github.com/wajdalmadi/MLOps-Project1)  
+**Course:** AI381 — Machine Learning Operations
