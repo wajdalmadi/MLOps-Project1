@@ -1,245 +1,372 @@
-# MLOps Project 1 – Deployment & GitOps
+# Breast Cancer Classification — Production-Grade MLOps Project
 
-## Part 4: Kubernetes Deployment and GitOps
+**Course:** AI381 — Machine Learning Operations (MLOps)  
+**Project:** Project Part 1 — Production-Grade ML Service
 
-### 1. Overview
+## 1. Project Overview
 
-This part focuses on deploying the Breast Cancer Classification API using Kubernetes and managing the deployment through GitOps with Argo CD.
+This project implements an end-to-end Machine Learning Operations (MLOps) pipeline for a Breast Cancer Classification service.
 
-The application is deployed on a local Minikube cluster using a Docker image hosted on GitHub Container Registry (GHCR).
+The system covers the complete ML lifecycle, from dataset preparation and model training to experiment tracking, model evaluation, API serving, containerization, automated CI/CD, and Kubernetes deployment using GitOps.
 
-### 2. Technologies Used
+The application provides a REST API that predicts whether a breast cancer tumor is **Malignant** or **Benign** based on 30 numerical input features.
 
-- Docker
-- Kubernetes
-- Minikube
-- kubectl
-- GitHub Container Registry (GHCR)
-- Argo CD
-- Trivy
+> **Disclaimer:** This project is developed for educational purposes and is not intended for clinical diagnosis or medical decision-making.
 
-### 3. Docker Image
+## 2. System Architecture
 
-The application image was pulled from GitHub Container Registry.
+The following diagram illustrates the four main stages of the project:
 
-**Image:**
+![MLOps Architecture](architecture.png)
 
-```text
-ghcr.io/wajdalmadi/mlops-project1:081b61df3a4b62910419d0607d79d1b04d679f59
-```
+### Architecture Overview
 
-The image was successfully pulled into Minikube.
+1. **Model Development:** Dataset preparation, model training, MLflow experiment tracking, evaluation, and promotion gate.
+2. **CI/CD and Image Publishing:** GitHub Actions, automated tests, Trivy security scanning, Docker image building, and publishing to GHCR.
+3. **GitOps Deployment:** Kubernetes deployment on Minikube, with Argo CD synchronizing manifests from Git.
+4. **Live Prediction:** FastAPI receives prediction requests, validates input features, uses the loaded production model, and returns JSON predictions.
 
-The Kubernetes Deployment uses `imagePullPolicy: IfNotPresent` to use the locally available image.
+## 3. Machine Learning Pipeline
 
-### 4. Minikube Setup
+### Dataset
 
-Minikube was started using Docker as its driver.
+The project uses the Breast Cancer Wisconsin dataset provided by Scikit-learn.
 
-```powershell
-minikube start --driver=docker
-```
+- **Samples:** 569
+- **Input features:** 30 numerical features
+- **Target classes:** Malignant and Benign
+- **Target mapping:** 0 = Malignant, 1 = Benign
 
-The cluster status was checked using:
+The dataset is divided into training and testing subsets using an 80/20 split, with stratification to preserve class distribution.
 
-```powershell
-minikube status
-kubectl get nodes
-```
+### Models
 
-The Minikube node reached the `Ready` state.
+Two classification models were trained and evaluated:
 
-### 5. Kubernetes Configuration
+- Logistic Regression with StandardScaler preprocessing.
+- Random Forest Classifier.
 
-Two Kubernetes manifests were created inside the `k8s/` directory.
+### Model Evaluation
 
-**Deployment (`k8s/deployment.yaml`)**
+The following results were obtained on the test set:
 
-The Deployment configuration includes:
+| Metric | Logistic Regression | Random Forest |
+|---|---:|---:|
+| Accuracy | 98.25% | 95.61% |
+| Malignant Precision | 97.62% | 95.12% |
+| Malignant Recall | 97.62% | 92.86% |
+| Malignant F1-score | 97.62% | 93.98% |
 
-- One replica of the API.
-- Container port 8000.
-- Startup probe.
-- Readiness probe.
-- Liveness probe.
-- Health checks using the `/health` endpoint.
+Malignant-class recall was considered an important evaluation metric because missing a malignant case is a significant classification concern.
 
-**Service (`k8s/service.yaml`)**
+Logistic Regression achieved the stronger overall results in this experiment.
 
-A ClusterIP Service was created to expose the API internally within the Kubernetes cluster on port 8000.
+### Model Promotion
 
-### 5.1 Container Security Hardening
+A promotion gate was implemented to evaluate model performance against predefined criteria before approving a model for production.
 
-Additional security settings were applied to the Kubernetes Deployment to reduce container security risks.
+The approved model is saved as:
 
-The following security controls were configured:
+`models/production_model.joblib`
 
-- `runAsNonRoot: true`: Runs the application as a non-root user (UID 999).
-- `allowPrivilegeEscalation: false`: Prevents processes from gaining additional privileges.
-- `readOnlyRootFilesystem: true`: Makes the container root filesystem read-only.
-- `capabilities.drop: ALL`: Removes unnecessary Linux capabilities.
-- `seccompProfile: RuntimeDefault`: Uses the default seccomp security profile.
+The saved artifact includes the preprocessing pipeline and classifier, allowing the API to use the same preprocessing applied during training.
 
-Since the application may require temporary writable storage, an `emptyDir` volume was mounted at `/tmp`.
+## 4. Experiment Tracking with MLflow
 
-This allows temporary file operations while keeping the main container filesystem read-only.
+MLflow is used to track and manage machine learning experiments.
 
-### 5.2 Trivy Security Scanning
+The experiment records:
 
-Trivy was integrated into the GitHub Actions workflow to scan repository files and the built Docker image.
+- Model parameters.
+- Evaluation metrics.
+- Training runs.
+- Model artifacts.
 
-Both repository scanning and image scanning completed successfully.
+**Experiment name:** `Breast_Cancer_Classification`
 
-The Docker image scan reported the following results:
+**Model Registry name:** `BreastCancerClassifier`
 
-| Scan Target | Detected Vulnerabilities |
-|---|---:|
-| Debian Operating System | 0 |
-| Python Packages | 0 |
+The approved model is registered and identified using the `approved` alias.
 
-These results represent the findings of the Trivy scan performed during the workflow run.
+The API uses the exported production artifact, `models/production_model.joblib`, rather than querying the MLflow Registry for every prediction request.
 
-### 6. Deploying the Application
+## 5. FastAPI Prediction Service
 
-The Kubernetes resources were applied using:
+The project provides a REST API built using FastAPI.
 
-```powershell
-kubectl apply -f .\k8s\deployment.yaml
-kubectl apply -f .\k8s\service.yaml
-```
+**Main application:** `app/main.py`
 
-Deployment status was verified using:
+**Input schemas:** `app/schemas.py`
 
-```powershell
-kubectl get pods
-kubectl get deployment breast-cancer-api
-kubectl get service breast-cancer-api
-```
+### Available Endpoints
 
-The API Pod reached the `Running` state, and the Deployment became available with one ready replica.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Checks API and model availability |
+| POST | `/predict` | Returns a breast cancer classification prediction |
+| GET | `/docs` | Opens interactive Swagger API documentation |
 
-### 7. Testing the API
+### Prediction Input
 
-Port forwarding was used to access the API locally:
+The `/predict` endpoint accepts a JSON object containing a `features` property with all 30 numerical feature values.
 
-```powershell
-kubectl port-forward service/breast-cancer-api 8001:8000
-```
+Feature names must match the Breast Cancer Wisconsin dataset columns. The API validates the input and arranges values in the model's expected order.
 
-**Health Endpoint**
+Missing features, unknown features, non-numeric values, and non-finite values are rejected.
 
-```powershell
-Invoke-RestMethod http://localhost:8001/health
-```
-
-The endpoint returned:
+### Example Prediction Response
 
 ```json
 {
-  "status": "ok",
-  "model_loaded": true
+  "class_id": 0,
+  "label": "Malignant",
+  "probability_malignant": 0.9999999938818932
 }
 ```
 
-**Prediction Endpoint**
+Class mapping:
 
-The `/predict` endpoint was tested using a sample containing the 30 required input features.
+- `0`: Malignant
+- `1`: Benign
 
-The API successfully returned:
+For additional request and response details, see [API.md](API.md).
 
-- Class ID: 0
-- Prediction: Malignant
-- Malignant Probability: approximately 0.99999999
+## 6. Automated Testing
 
-This confirmed that the deployed API could load the production model and generate predictions.
+Automated API tests are implemented using Pytest.
 
-### 8. GitOps with Argo CD
+**Test directory:** `tests/`
 
-Argo CD was installed in the Minikube cluster in the `argocd` namespace.
+The project includes 13 API tests covering the service behavior and input validation.
 
-The installation was verified by checking the Argo CD Pods.
+Run the tests using:
 
-The Argo CD Application configuration was created in:
-
-```text
-argocd/application.yaml
+```bash
+python -m pytest -q
 ```
 
-The application connects to the project GitHub repository:
+## 7. Docker Containerization
 
-```text
-https://github.com/wajdalmadi/MLOps-Project1.git
+The application is containerized using Docker.
+
+The Dockerfile uses a multi-stage build based on Python 3.12 slim.
+
+The container includes:
+
+- FastAPI application.
+- Required Python dependencies.
+- Production model artifact.
+- Health-check configuration.
+- Non-root execution.
+
+The production model is packaged inside the image so the API can load it without depending on a separate local MLflow installation.
+
+For detailed Docker build and run instructions, see [DOCKER.md](DOCKER.md).
+
+## 8. CI/CD and Security Scanning
+
+GitHub Actions automates the project's quality and delivery workflow.
+
+The pipeline includes:
+
+1. Code checks and linting.
+2. Automated API tests.
+3. Trivy repository scanning.
+4. Docker image building.
+5. Trivy container image scanning.
+6. Publishing the image to GitHub Container Registry (GHCR).
+
+The workflow uses GitHub Actions permissions to publish the container image without storing personal access tokens in the repository.
+
+The project image is published to:
+
+`ghcr.io/wajdalmadi/mlops-project1`
+
+The workflow's reported API test result was 13 passing tests.
+
+Trivy scan results are specific to the scanned repository and image version.
+
+## 9. Kubernetes Deployment
+
+The application is deployed locally using Minikube.
+
+**Deployment manifests:**
+
+- `k8s/deployment.yaml`
+- `k8s/service.yaml`
+
+The Kubernetes Deployment configures:
+
+- One API replica.
+- Container port 8000.
+- Startup, readiness, and liveness probes.
+- Health checks through `/health`.
+
+A ClusterIP Service exposes the API internally within the cluster.
+
+### Container Security
+
+The Kubernetes deployment applies additional security settings:
+
+- Runs as a non-root user.
+- Disables privilege escalation.
+- Uses a read-only root filesystem.
+- Drops unnecessary Linux capabilities.
+- Uses the RuntimeDefault seccomp profile.
+- Mounts a writable temporary volume at `/tmp`.
+
+## 10. GitOps with Argo CD
+
+Argo CD manages the Kubernetes deployment using the GitOps approach.
+
+The Argo CD application configuration is located at:
+
+`argocd/application.yaml`
+
+It monitors:
+
+- **Repository:** `https://github.com/wajdalmadi/MLOps-Project1.git`
+- **Branch:** `deployment-gitops`
+- **Path:** `k8s`
+- **Destination namespace:** `default`
+
+Automated synchronization, pruning, and self-healing are enabled.
+
+### Self-Healing Verification
+
+The self-healing mechanism was tested by manually changing the Deployment replica count to two.
+
+Argo CD detected the difference between the live cluster state and the desired configuration in Git, then restored the replica count to one.
+
+The application returned to:
+
+- **Health:** Healthy
+- **Sync:** Synced
+
+This verified that Argo CD was enforcing the desired deployment state.
+
+## 11. Running the Project Locally
+
+### Prerequisites
+
+- Python 3.12 or compatible Python environment.
+- Git.
+- Docker (for container execution).
+- Minikube and kubectl (for Kubernetes deployment).
+
+### Install Dependencies
+
+Clone the repository:
+
+```bash
+git clone https://github.com/wajdalmadi/MLOps-Project1.git
+cd MLOps-Project1
 ```
 
-It monitors the following branch and directory:
+Create and activate a virtual environment:
 
-- Target Revision: `deployment-gitops`
-- Path: `k8s`
-- Destination Namespace: `default`
-
-Automated synchronization and self-healing were enabled:
-
-```yaml
-syncPolicy:
-  automated:
-    prune: true
-    selfHeal: true
+```bash
+python -m venv .venv
 ```
 
-The Application was successfully created and synchronized.
-
-### 9. Self-Healing Test
-
-To verify Argo CD self-healing, the Deployment replica count was manually changed:
+On Windows PowerShell:
 
 ```powershell
-kubectl scale deployment breast-cancer-api --replicas=2
+.\.venv\Scripts\Activate.ps1
 ```
 
-This introduced a difference between the live Kubernetes state and the desired state stored in Git.
+Install dependencies:
 
-Argo CD detected the difference and automatically restored the replica count to one.
-
-The final Deployment status was checked using:
-
-```powershell
-kubectl get deployment breast-cancer-api
+```bash
+pip install -r requirements.txt
 ```
 
-Observed result:
+### Start the API
+
+From the repository root:
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open the interactive API documentation:
+
+`http://127.0.0.1:8000/docs`
+
+Check the health endpoint:
+
+`http://127.0.0.1:8000/health`
+
+For complete API usage instructions, refer to [API.md](API.md).
+
+## 12. Project Structure
 
 ```text
-NAME                READY   UP-TO-DATE   AVAILABLE
-breast-cancer-api   1/1     1            1
-```
-
-The Argo CD dashboard also confirmed:
-
-- Application Health: Healthy
-- Sync Status: Synced
-
-This verified that the self-healing mechanism was working correctly.
-
-### 10. Git Branch and Version Control
-
-The Kubernetes and Argo CD configuration files were committed to a separate branch:
+## 12. Project Structure
 
 ```text
-deployment-gitops
+MLOps-Project1/
+│
+├── app/
+│   ├── main.py
+│   └── schemas.py
+│
+├── argocd/
+│   └── application.yaml
+│
+├── k8s/
+│   ├── deployment.yaml
+│   └── service.yaml
+│
+├── models/
+│   └── production_model.joblib
+│
+├── src/
+│   ├── predict.py
+│   ├── promotion_gate.py
+│   ├── register_model.py
+│   └── train.py
+│
+├── tests/
+│
+├── .dockerignore
+├── .gitignore
+├── .trivyignore
+├── API.md
+├── DOCKER.md
+├── Dockerfile
+├── requirements.txt
+└── README.md
+```
 ```
 
-The changes were pushed to GitHub and submitted through a Pull Request targeting the `main` branch.
+## 13. Team Contributions
 
-### 11. Conclusion
+The project was developed collaboratively by four team members:
 
-The Breast Cancer Classification API was successfully deployed on Minikube using Kubernetes.
+| Area | Main Responsibilities |
+|---|---|
+| ML & Data | Dataset preparation, model training, evaluation, MLflow tracking, promotion gate, and model registration |
+| Backend & Testing | FastAPI service, endpoints, input validation, and automated API tests |
+| Docker & CI/CD | Dockerfile, GitHub Actions, Trivy scanning, and GHCR publishing |
+| Deployment & GitOps | Kubernetes manifests, Minikube deployment, Argo CD, and self-healing verification |
 
-The API endpoints were tested successfully, and Argo CD was configured to synchronize Kubernetes resources from GitHub.
+## 14. Limitations
 
-Additional container security controls were applied, including a read-only root filesystem and non-root execution.
+- The project uses a built-in educational dataset.
+- Model performance is based on a specific train/test split.
+- The deployment environment uses local Minikube rather than a production cloud cluster.
+- The service is intended for educational demonstration and is not a clinically validated medical diagnostic system.
 
-Trivy scans completed successfully, reporting zero detected vulnerabilities in the Debian operating system and Python packages in the scanned image.
+## 15. Conclusion
 
-The self-healing test demonstrated that Argo CD could detect manual configuration changes and automatically restore the desired state defined in Git.
+This project demonstrates an end-to-end MLOps workflow for deploying a machine learning classification service.
 
-Therefore, the deployment and GitOps workflow was successfully implemented and verified.
+It integrates model development, experiment tracking, model promotion, API development, automated testing, Docker containerization, security scanning, Kubernetes deployment, and GitOps automation.
+
+The resulting system provides a reproducible and structured workflow for managing and serving a machine learning model as an API.
+
+---
+
+**Repository:** [MLOps-Project1](https://github.com/wajdalmadi/MLOps-Project1)  
+**Course:** AI381 — Machine Learning Operations
