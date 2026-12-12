@@ -18,12 +18,11 @@ ENV VIRTUAL_ENV=/opt/venv \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
+    && apt-get full-upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && /usr/local/bin/python -m pip uninstall -y setuptools \
     && groupadd --system app \
     && useradd --system --gid app --create-home app
-
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY app ./app
