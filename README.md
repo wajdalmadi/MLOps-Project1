@@ -1,13 +1,13 @@
 # Breast Cancer Classification: Production-Grade MLOps Project
 
-**Course:** AI381  Machine Learning Operations (MLOps)  
+**Course:** AI381 Machine Learning Operations (MLOps)  
 **Project:** Project Part 1  Production-Grade ML Service
 
 ## 1. Project Overview
 
 This project implements an end-to-end Machine Learning Operations (MLOps) pipeline for a Breast Cancer Classification service.
 
-The system covers the ML lifecycle, from dataset preparation and model training to experiment tracking, model evaluation, API serving, containerization, automated CI/CD, and Kubernetes deployment using GitOps.
+The system covers the complete ML lifecycle, from dataset preparation and model training to experiment tracking, model evaluation, API serving, containerization, automated CI/CD, and Kubernetes deployment using GitOps.
 
 The application provides a REST API that predicts whether a breast cancer tumor is **Malignant** or **Benign** based on 30 numerical input features.
 
@@ -15,7 +15,7 @@ The application provides a REST API that predicts whether a breast cancer tumor 
 
 ## 2. System Architecture
 
-The following diagram illustrates the four main stages of the project:
+The following diagram illustrates the main stages of the project:
 
 ![MLOps Architecture](architecture.png)
 
@@ -65,7 +65,7 @@ Logistic Regression achieved the stronger overall results in this experiment.
 
 A promotion gate was implemented to evaluate model performance against predefined criteria before approving a model for production.
 
-The promotion criteria include minimum thresholds for malignant recall and malignant F1-score.
+The promotion gate checks the minimum required thresholds for malignant recall and malignant F1-score.
 
 The approved model is saved as:
 
@@ -110,7 +110,7 @@ The project provides a REST API built using FastAPI.
 
 ### Prediction Input
 
-The `/predict` endpoint accepts a JSON object containing a `features` property with all 30 numerical feature values.
+The `/predict` endpoint accepts a JSON object containing a `features` property with all 30 required numerical feature values.
 
 Feature names must match the Breast Cancer Wisconsin dataset columns. The API validates the input and arranges values in the model's expected order.
 
@@ -178,8 +178,9 @@ The fastest way to run the API is by using the published Docker image from GitHu
 ### Prerequisites
 
 - Docker installed and running.
-- The GHCR image must be publicly accessible, or you must authenticate to GHCR if the package is private.
-- The `latest` image tag must exist.
+- Internet connection to pull the published image.
+
+The project Docker image is publicly available on GitHub Container Registry, and the `latest` tag is published.
 
 ### Start the API
 
@@ -189,7 +190,7 @@ Run this single command:
 docker run --rm -p 8000:8000 ghcr.io/wajdalmadi/mlops-project1:latest
 ```
 
-Docker downloads the image if it is not already available locally and starts the API container.
+Docker automatically downloads the image if it is not already available locally and starts the API container.
 
 ### Access the API
 
@@ -198,9 +199,11 @@ After the container starts, open:
 - **Swagger documentation:** http://localhost:8000/docs
 - **Health check:** http://localhost:8000/health
 
-To stop the container, press `Ctrl+C`.
+### Stop the Container
 
-> **Note:** This Quick Start assumes that the `latest` tag exists in GHCR and that the image is accessible to the user. If the package is private, authenticate with GHCR before running the command.
+Press `Ctrl+C` in the terminal running the container.
+
+> **Note:** This Quick Start uses the published `latest` image tag. The package and tag were confirmed in GitHub Container Registry.
 
 ## 9. CI/CD and Security Scanning
 
@@ -228,7 +231,9 @@ The workflow's reported API test result was 13 passing tests. Trivy scan results
 
 The application is deployed locally using Minikube.
 
-**Deployment manifests:**
+### Deployment Manifests
+
+The Kubernetes manifests are located in:
 
 - `k8s/deployment.yaml`
 - `k8s/service.yaml`
