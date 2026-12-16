@@ -18,6 +18,7 @@ ENV VIRTUAL_ENV=/opt/venv \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update \
+    && apt-get install -y --no-install-recommends passwd \
     && apt-get full-upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && /usr/local/bin/python -m pip uninstall -y setuptools \
