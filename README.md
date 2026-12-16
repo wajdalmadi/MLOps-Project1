@@ -1,13 +1,15 @@
 # Breast Cancer Classification: Production-Grade MLOps Project
 
 **Course:** AI381 Machine Learning Operations (MLOps)  
-**Project:** Project Part 1  Production-Grade ML Service
+**Project:** Project Part 1 Production-Grade ML Service
+
+---
 
 ## 1. Project Overview
 
 This project implements an end-to-end Machine Learning Operations (MLOps) pipeline for a Breast Cancer Classification service.
 
-The system covers the complete ML lifecycle, from dataset preparation and model training to experiment tracking, model evaluation, API serving, containerization, automated CI/CD, and Kubernetes deployment using GitOps.
+The system covers the complete machine learning lifecycle, from dataset preparation and model training to experiment tracking, model evaluation, API serving, containerization, automated CI/CD, and Kubernetes deployment using GitOps.
 
 The application provides a REST API that predicts whether a breast cancer tumor is **Malignant** or **Benign** based on 30 numerical input features.
 
@@ -17,7 +19,7 @@ The application provides a REST API that predicts whether a breast cancer tumor 
 
 The following diagram illustrates the main stages of the project:
 
-![MLOps Architecture](architecture.png)
+![Breast Cancer Classification MLOps Architecture](architecture.png)
 
 ### Architecture Overview
 
@@ -61,11 +63,16 @@ Malignant-class recall was considered an important evaluation metric because mis
 
 Logistic Regression achieved the stronger overall results in this experiment.
 
-### Model Promotion
+### Model Promotion Gate
 
 A promotion gate was implemented to evaluate model performance against predefined criteria before approving a model for production.
 
-The promotion gate checks the minimum required thresholds for malignant recall and malignant F1-score.
+The promotion criteria require:
+
+- Minimum malignant recall: 0.95.
+- Minimum malignant F1-score: 0.95.
+
+Logistic Regression passed the promotion criteria, while Random Forest did not meet the required thresholds.
 
 The approved model is saved as:
 
@@ -173,12 +180,12 @@ For detailed Docker build and container instructions, see [DOCKER.md](DOCKER.md)
 
 ## 8. Quick Start — Run with Docker
 
-The fastest way to run the API is by using the published Docker image from GitHub Container Registry (GHCR).
+The fastest way to run the Breast Cancer Classification API is by using the published Docker image from GitHub Container Registry (GHCR).
 
 ### Prerequisites
 
 - Docker installed and running.
-- Internet connection to pull the published image.
+- Internet connection.
 
 The project Docker image is publicly available on GitHub Container Registry, and the `latest` tag is published.
 
@@ -203,7 +210,7 @@ After the container starts, open:
 
 Press `Ctrl+C` in the terminal running the container.
 
-> **Note:** This Quick Start uses the published `latest` image tag. The package and tag were confirmed in GitHub Container Registry.
+> **Note:** The published image and `latest` tag are available on GHCR. If port 8000 is already in use on your machine, use an alternative host port, for example `8001:8000`, and access the API through `http://localhost:8001/docs`.
 
 ## 9. CI/CD and Security Scanning
 
@@ -225,7 +232,7 @@ The project image is published to:
 
 `ghcr.io/wajdalmadi/mlops-project1`
 
-The workflow's reported API test result was 13 passing tests. Trivy scan results are specific to the scanned repository and image version.
+The automated workflow validates the application and container image before publishing.
 
 ## 10. Kubernetes Deployment
 
@@ -296,8 +303,6 @@ This section explains how to run the application directly using Python instead o
 
 - Python 3.12 or compatible Python environment.
 - Git.
-- Docker (for container execution).
-- Minikube and kubectl (for Kubernetes deployment).
 
 ### Step 1: Clone the Repository
 
@@ -342,11 +347,11 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open the interactive API documentation:
 
-`http://127.0.0.1:8000/docs`
+http://127.0.0.1:8000/docs
 
 Check the health endpoint:
 
-`http://127.0.0.1:8000/health`
+http://127.0.0.1:8000/health
 
 For complete API usage instructions, refer to [API.md](API.md).
 
@@ -356,8 +361,8 @@ The project includes the following documentation files:
 
 | File | Description |
 |---|---|
-| [README.md](README.md) | Project overview, architecture, technologies, and setup instructions |
-| [RUNBOOK.md](RUNBOOK.md) | Operational instructions, deployment, verification, and troubleshooting |
+| [README.md](README.md) | Project overview, architecture, and setup instructions |
+| [RUNBOOK.md](RUNBOOK.md) | Operational procedures, deployment, verification, and troubleshooting |
 | [COST.md](COST.md) | Infrastructure cost analysis and cost assumptions |
 | [API.md](API.md) | API endpoints, input format, and response details |
 | [DOCKER.md](DOCKER.md) | Docker build and container execution instructions |
@@ -365,7 +370,7 @@ The project includes the following documentation files:
 
 ## 14. Project Structure
 
-The following structure reflects the current repository layout:
+The following structure reflects the repository layout:
 
 ```text
 MLOps-Project1/
@@ -385,6 +390,7 @@ MLOps-Project1/
 │   └── service.yaml
 │
 ├── models/
+│   └── production_model.joblib
 │
 ├── screenshots/
 │
@@ -438,7 +444,7 @@ The resulting system provides a reproducible and structured workflow for managin
 ---
 
 **Repository:** [MLOps-Project1](https://github.com/wajdalmadi/MLOps-Project1)  
-**Course:** AI381 — Machine Learning Operations
+**Course:** AI381: Machine Learning Operations
 
 ## Deployment and GitOps Evidence
 
