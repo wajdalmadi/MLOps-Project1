@@ -1,7 +1,7 @@
 # Breast Cancer Classification: Production-Grade MLOps Project
 
-**Course:** AI381 Machine Learning Operations (MLOps)  
-**Project:** Project Part 1: Production-Grade ML Service
+**Course:** AI381  Machine Learning Operations (MLOps)  
+**Project:** Project Part 1  Production-Grade ML Service
 
 ## 1. Project Overview
 
@@ -65,6 +65,8 @@ Logistic Regression achieved the stronger overall results in this experiment.
 
 A promotion gate was implemented to evaluate model performance against predefined criteria before approving a model for production.
 
+The promotion criteria include minimum thresholds for malignant recall and malignant F1-score.
+
 The approved model is saved as:
 
 `models/production_model.joblib`
@@ -116,7 +118,9 @@ Missing features, unknown features, non-numeric values, and non-finite values ar
 
 ### Model Loading and Caching
 
-The API loads `models/production_model.joblib` when the model is first accessed through `/health` or `/predict`. The `lru_cache` mechanism keeps the loaded model available for subsequent requests, avoiding repeated disk loading.
+The API loads `models/production_model.joblib` when the model is first accessed through `/health` or `/predict`.
+
+The `lru_cache` mechanism keeps the loaded model available for subsequent requests, avoiding repeated disk loading.
 
 ### Example Prediction Response
 
@@ -165,9 +169,40 @@ The container includes:
 
 The production model is packaged inside the image so the API can load it without depending on a separate local MLflow installation.
 
-For detailed Docker build and run instructions, see [DOCKER.md](DOCKER.md).
+For detailed Docker build and container instructions, see [DOCKER.md](DOCKER.md).
 
-## 8. CI/CD and Security Scanning
+## 8. Quick Start — Run with Docker
+
+The fastest way to run the API is by using the published Docker image from GitHub Container Registry (GHCR).
+
+### Prerequisites
+
+- Docker installed and running.
+- The GHCR image must be publicly accessible, or you must authenticate to GHCR if the package is private.
+- The `latest` image tag must exist.
+
+### Start the API
+
+Run this single command:
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/wajdalmadi/mlops-project1:latest
+```
+
+Docker downloads the image if it is not already available locally and starts the API container.
+
+### Access the API
+
+After the container starts, open:
+
+- **Swagger documentation:** http://localhost:8000/docs
+- **Health check:** http://localhost:8000/health
+
+To stop the container, press `Ctrl+C`.
+
+> **Note:** This Quick Start assumes that the `latest` tag exists in GHCR and that the image is accessible to the user. If the package is private, authenticate with GHCR before running the command.
+
+## 9. CI/CD and Security Scanning
 
 GitHub Actions automates the project's quality and delivery workflow.
 
@@ -189,7 +224,7 @@ The project image is published to:
 
 The workflow's reported API test result was 13 passing tests. Trivy scan results are specific to the scanned repository and image version.
 
-## 9. Kubernetes Deployment
+## 10. Kubernetes Deployment
 
 The application is deployed locally using Minikube.
 
@@ -218,7 +253,7 @@ The Kubernetes deployment applies additional security settings:
 - Uses the RuntimeDefault seccomp profile.
 - Mounts a writable temporary volume at `/tmp`.
 
-## 10. GitOps with Argo CD
+## 11. GitOps with Argo CD
 
 Argo CD manages the Kubernetes deployment using the GitOps approach.
 
@@ -248,7 +283,9 @@ The application returned to:
 
 This verified that Argo CD was enforcing the desired deployment state.
 
-## 11. Running the Project Locally
+## 12. Running the Project Locally
+
+This section explains how to run the application directly using Python instead of Docker.
 
 ### Prerequisites
 
@@ -257,34 +294,40 @@ This verified that Argo CD was enforcing the desired deployment state.
 - Docker (for container execution).
 - Minikube and kubectl (for Kubernetes deployment).
 
-### Install Dependencies
-
-Clone the repository:
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/wajdalmadi/MLOps-Project1.git
 cd MLOps-Project1
 ```
 
-Create and activate a virtual environment:
+### Step 2: Create a Virtual Environment
 
 ```bash
 python -m venv .venv
 ```
 
-On Windows PowerShell:
+Activate the environment.
+
+**Windows PowerShell:**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+**Linux / macOS:**
+
+```bash
+source .venv/bin/activate
+```
+
+### Step 3: Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Start the API
+### Step 4: Start the API
 
 From the repository root:
 
@@ -302,7 +345,22 @@ Check the health endpoint:
 
 For complete API usage instructions, refer to [API.md](API.md).
 
-## 12. Project Structure
+## 13. Project Documentation
+
+The project includes the following documentation files:
+
+| File | Description |
+|---|---|
+| [README.md](README.md) | Project overview, architecture, technologies, and setup instructions |
+| [RUNBOOK.md](RUNBOOK.md) | Operational instructions, deployment, verification, and troubleshooting |
+| [COST.md](COST.md) | Infrastructure cost analysis and cost assumptions |
+| [API.md](API.md) | API endpoints, input format, and response details |
+| [DOCKER.md](DOCKER.md) | Docker build and container execution instructions |
+| [architecture.png](architecture.png) | End-to-end MLOps architecture diagram |
+
+## 14. Project Structure
+
+The following structure reflects the current repository layout:
 
 ```text
 MLOps-Project1/
@@ -322,7 +380,8 @@ MLOps-Project1/
 │   └── service.yaml
 │
 ├── models/
-│   └── production_model.joblib
+│
+├── screenshots/
 │
 ├── src/
 │   ├── predict.py
@@ -336,13 +395,16 @@ MLOps-Project1/
 ├── .gitignore
 ├── .trivyignore
 ├── API.md
+├── COST.md
 ├── DOCKER.md
 ├── Dockerfile
-├── requirements.txt
-└── README.md
+├── README.md
+├── RUNBOOK.md
+├── architecture.png
+└── requirements.txt
 ```
 
-## 13. Team Contributions
+## 15. Team Contributions
 
 The project was developed collaboratively by four team members:
 
@@ -353,14 +415,14 @@ The project was developed collaboratively by four team members:
 | Docker & CI/CD | Dockerfile, GitHub Actions, Trivy scanning, and GHCR publishing |
 | Deployment & GitOps | Kubernetes manifests, Minikube deployment, Argo CD, and self-healing verification |
 
-## 14. Limitations
+## 16. Limitations
 
 - The project uses a built-in educational dataset.
 - Model performance is based on a specific train/test split.
 - The deployment environment uses local Minikube rather than a production cloud cluster.
 - The service is intended for educational demonstration and is not a clinically validated medical diagnostic system.
 
-## 15. Conclusion
+## 17. Conclusion
 
 This project demonstrates an end-to-end MLOps workflow for deploying a machine learning classification service.
 
@@ -368,29 +430,27 @@ It integrates model development, experiment tracking, model promotion, API devel
 
 The resulting system provides a reproducible and structured workflow for managing and serving a machine learning model as an API.
 
+---
 
 **Repository:** [MLOps-Project1](https://github.com/wajdalmadi/MLOps-Project1)  
 **Course:** AI381 — Machine Learning Operations
 
----
-
 ## Deployment and GitOps Evidence
 
-The following screenshots provide evidence of the successful Kubernetes deployment, Argo CD synchronization, security scanning, and self-healing test.
+The following screenshots provide evidence of the Kubernetes deployment, Argo CD synchronization, security scanning, and self-healing test.
 
-**Argo CD Application — Synced and Healthy**
+### Argo CD Application — Synced and Healthy
 
 ![Argo CD Healthy](screenshots/argocd-healthy.png)
 
-**Kubernetes Deployment, Pod, and Service Status**
+### Kubernetes Deployment, Pod, and Service Status
 
 ![Kubernetes Status](screenshots/kubernetes-status1.png)
 
-**Trivy Security Scan Results**
+### Trivy Security Scan Results
 
 ![Trivy Security Scan](screenshots/trivy-scan.png)
 
-**Argo CD Self-Healing Test**
+### Argo CD Self-Healing Test
 
 ![Self-Healing](screenshots/self-healing.png)
-
