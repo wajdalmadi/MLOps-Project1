@@ -1,7 +1,7 @@
-# Breast Cancer Classification — Production-Grade MLOps Project
+# Breast Cancer Classification: Production-Grade MLOps Project
 
-**Course:** AI381 — Machine Learning Operations (MLOps)  
-**Project:** Project Part 1 — Production-Grade ML Service
+**Course:** AI381 Machine Learning Operations (MLOps)  
+**Project:** Project Part 1: Production-Grade ML Service
 
 ## 1. Project Overview
 
