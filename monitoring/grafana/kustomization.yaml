@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - deployment.yaml
+  - service.yaml
+configMapGenerator:
+  - name: grafana-datasources
+    files: [datasource.yaml]
+  - name: grafana-dashboard-providers
+    files: [dashboards.yaml]
+  - name: grafana-dashboards
+    files: [dashboards/mlops.json]

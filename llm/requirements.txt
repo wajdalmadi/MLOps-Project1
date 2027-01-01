@@ -7,3 +7,4 @@ pandas
 joblib
 scikit-learn==1.9.1
 mlflow>=3.5,<4
+prometheus-client==0.26.0

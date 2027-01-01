@@ -1,4 +1,4 @@
-﻿name: CI and Container Publish
+name: CI and Container Publish
 
 on:
   pull_request:
@@ -30,13 +30,22 @@ jobs:
           python -m pip install -r requirements.txt ruff
 
       - name: Lint Python files
-        run: ruff check --select E,F app src tests llm/agent.py llm/guardrails.py llm/golden_eval.py
+        run: ruff check --select E,F app src tests llm/agent.py llm/guardrails.py llm/golden_eval.py llm/metrics.py llm/service.py
 
       - name: Run API tests
         run: python -m pytest -q
 
       - name: Run Golden Evaluation
         run: python -m llm.golden_eval
+
+      - name: Check alert rules and manifests
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE/monitoring/prometheus:/rules" -w /rules \
+            --entrypoint promtool prom/prometheus:v3.1.0 check rules alerts.yml
+          docker run --rm -v "$GITHUB_WORKSPACE/monitoring/prometheus:/rules" -w /rules \
+            --entrypoint promtool prom/prometheus:v3.1.0 test rules alerts.test.yml
+          kubectl kustomize monitoring > /dev/null
+          kubectl kustomize deploy/agent/base > /dev/null
 
       - name: Scan repository files with Trivy
         run: |
@@ -105,3 +114,28 @@ jobs:
             ghcr.io/wajdalmadi/mlops-project1:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  publish-agent:
+    name: Publish agent image to GHCR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.agent
+          push: true
+          tags: |
+            ghcr.io/wajdalmadi/mlops-project1-agent:latest
+            ghcr.io/wajdalmadi/mlops-project1-agent:${{ github.sha }}

@@ -413,3 +413,95 @@ For additional information, refer to:
 **Project:** Breast Cancer Classification — Production-Grade MLOps  
 **Course:** AI381 — Machine Learning Operations  
 **Repository:** https://github.com/wajdalmadi/MLOps-Project1
+
+
+---
+
+## 14. Part 2: monitoring and agent operations
+
+SLOs, alert conditions and drift method: `docs/observability.md`.
+
+### 14.1 First deployment
+
+1. Merge the branch into `main` through a pull request. CI publishes the API and
+   agent images tagged with the merge commit SHA.
+2. In GitHub, open Packages, `mlops-project1-agent`, and make it public (new
+   packages are private, and the cluster has no pull secret).
+3. In `deploy/agent/base/deployment.yaml` on `main`, replace both `:latest` tags
+   with the SHA.
+4. On `deployment-gitops`, set the API image in `k8s/deployment.yaml` to the same
+   SHA and add the `resources` block from `main`. Argo CD deploys the API from
+   this branch, not from `main`.
+5. Create the Grafana secret (never commit it):
+
+```bash
+kubectl create namespace monitoring
+kubectl create secret generic grafana-admin -n monitoring \
+  --from-literal=user=admin --from-literal=password='<choose one>'
+```
+
+6. Register the applications:
+
+```bash
+kubectl apply -f argocd/monitoring-application.yaml
+kubectl apply -f deploy/argocd/agent-application.yaml
+kubectl get applications -n argocd
+kubectl get pods -A
+```
+
+### 14.2 Access (one terminal each)
+
+```bash
+kubectl port-forward svc/breast-cancer-api 8000:8000
+kubectl port-forward -n agent svc/breast-cancer-agent 8001:8001 5000:5000
+kubectl port-forward -n monitoring svc/prometheus 9090:9090
+kubectl port-forward -n monitoring svc/grafana 3000:3000
+```
+
+Grafana: http://localhost:3000. Prometheus: http://localhost:9090/targets and
+`/alerts`. MLflow traces: http://localhost:5000, experiment `AI381-Agent`.
+
+Send traffic: `python scripts/generate_traffic.py --seconds 300`
+
+### 14.3 Diagnosis
+
+| Symptom | Check | Action |
+|---|---|---|
+| Target DOWN | `/targets` error text; `kubectl get endpoints -A` | 404 on `/metrics` means an old API image: fix the tag on `deployment-gitops` |
+| Dashboard empty | Targets UP? Time range? Any traffic? | Send traffic; panels using `rate` need two scrapes |
+| CPU/memory panels empty | `cadvisor` target | `kubectl auth can-i get nodes/metrics --as=system:serviceaccount:monitoring:prometheus` |
+| High latency | API, LLM and retrieval latency panels | Open a slow trace and compare span times; check container CPU |
+| 5xx errors | `kubectl logs deploy/breast-cancer-api` | `/health` returns 503 if the model cannot load; roll back the image tag |
+| LLM failing | `kubectl get pods -n llm-serving`; `llm_status` on the llm span | `kubectl logs -n llm-serving deploy/ollama` |
+| FeatureDriftHigh | Top 5 drift features panel | Check the caller's units and data source before considering retraining |
+| MLflow OOMKilled | `kubectl describe pod -n agent` | Raise the sidecar memory limit |
+
+When an alert fires: note its start time, find the matching panel, open a trace
+from that time, fix through Git, and confirm the alert resolves.
+
+### 14.4 Demo fault: LLM outage
+
+Argo CD self-heal would undo the fault, so pause it first.
+
+```bash
+kubectl patch application breast-cancer-llm -n argocd --type merge \
+  -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}'
+kubectl scale deploy/ollama -n llm-serving --replicas=0
+python scripts/generate_traffic.py --seconds 300
+```
+
+Expect `LlmSelectionFailing` after about 2–3 minutes. Requests still succeed
+(fallback), and traces show `llm_status=unavailable`. Restore:
+
+```bash
+kubectl scale deploy/ollama -n llm-serving --replicas=1
+kubectl patch application breast-cancer-llm -n argocd --type merge \
+  -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":true}}}}'
+```
+
+For a drift fault: `python scripts/generate_traffic.py --seconds 420 --shift 1.3`,
+and restart the API deployment afterwards to clear the window.
+
+### 14.5 Optimisation measurement
+
+See section 3 of Part 2 in `COST.md`.

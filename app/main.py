@@ -6,6 +6,7 @@ import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
+from app.monitoring import PREDICTIONS, drift, instrument
 from app.schemas import HealthResponse, PredictRequest, PredictResponse
 
 
@@ -16,6 +17,7 @@ MODEL_PATH = (
 )
 
 app = FastAPI(title="Breast Cancer Classification API")
+instrument(app)
 
 
 @lru_cache(maxsize=1)
@@ -97,6 +99,9 @@ def predict(request: PredictRequest):
     malignant_probability = float(
         model.predict_proba(input_data)[0][malignant_index]
     )
+
+    drift.add(request.features)
+    PREDICTIONS.labels(labels[class_id]).inc()
 
     return {
         "class_id": class_id,

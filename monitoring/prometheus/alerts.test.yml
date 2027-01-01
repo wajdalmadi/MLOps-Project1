@@ -1,0 +1,32 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'api_requests_total{endpoint="/predict",status="200"}'
+        values: '0+50x20'
+      - series: 'api_requests_total{endpoint="/predict",status="500"}'
+        values: '0+50x20'
+      - series: 'up{job="breast-cancer-agent",instance="a"}'
+        values: '0x20'
+      - series: 'model_drift_psi_max'
+        values: '0.4x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "/predict is failing fast enough to burn the error budget"
+      - eval_time: 10m
+        alertname: ScrapeTargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: breast-cancer-agent, instance: a}
+            exp_annotations:
+              summary: "Prometheus cannot scrape breast-cancer-agent"
+      - eval_time: 10m
+        alertname: FeatureDriftHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "An input feature has PSI above 0.25 against the training split"
