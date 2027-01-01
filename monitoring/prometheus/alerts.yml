@@ -1,0 +1,51 @@
+groups:
+  - name: slo-recording
+    rules:
+      - record: sli:api_error_ratio:rate5m
+        expr: >
+          sum(rate(api_requests_total{endpoint="/predict",status=~"5.."}[5m]))
+          / sum(rate(api_requests_total{endpoint="/predict"}[5m]))
+      - record: sli:api_error_ratio:rate1h
+        expr: >
+          sum(rate(api_requests_total{endpoint="/predict",status=~"5.."}[1h]))
+          / sum(rate(api_requests_total{endpoint="/predict"}[1h]))
+      - record: sli:api_latency_good_ratio:rate5m
+        expr: >
+          sum(rate(api_request_duration_seconds_bucket{endpoint="/predict",le="0.25"}[5m]))
+          / sum(rate(api_request_duration_seconds_count{endpoint="/predict"}[5m]))
+  - name: alerts
+    rules:
+      # 99% availability leaves a 1% budget; 14.4x burn spends 2% of 30 days in 1h.
+      - alert: ApiErrorBudgetFastBurn
+        expr: sli:api_error_ratio:rate5m > 0.144 and sli:api_error_ratio:rate1h > 0.144
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "/predict is failing fast enough to burn the error budget"
+      - alert: ApiLatencySLOBreach
+        expr: sli:api_latency_good_ratio:rate5m < 0.95
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 95% of /predict requests finish within 250 ms"
+      - alert: ScrapeTargetDown
+        expr: up{job=~"breast-cancer-.*"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.job }}"
+      # The agent falls back silently, so HTTP errors alone would hide an LLM outage.
+      - alert: LlmSelectionFailing
+        expr: >
+          sum(rate(llm_requests_total{status=~"unavailable|invalid_selection"}[5m]))
+          / sum(rate(llm_requests_total{status!="skipped"}[5m])) > 0.2
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 20% of LLM calls fail; the agent is using its fallback"
+      - alert: FeatureDriftHigh
+        expr: model_drift_psi_max > 0.25
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "An input feature has PSI above 0.25 against the training split"

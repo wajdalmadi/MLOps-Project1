@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: breast-cancer-agent
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: breast-cancer-agent}
+  template:
+    metadata:
+      labels: {app: breast-cancer-agent}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: agent
+          image: ghcr.io/wajdalmadi/mlops-project1-agent:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: API_BASE_URL, value: "http://breast-cancer-api.default.svc.cluster.local:8000"}
+            - {name: LLM_BASE_URL, value: "http://ollama.llm-serving.svc.cluster.local:11434/v1"}
+            - {name: LLM_MODEL, value: "qwen2.5:1.5b"}
+            - {name: LLM_SKIP_SINGLE_CANDIDATE, value: "1"}
+            - {name: MLFLOW_TRACKING_URI, value: "http://127.0.0.1:5000"}
+            - {name: MLFLOW_EXPERIMENT_NAME, value: AI381-Agent}
+            - {name: HOME, value: /tmp}
+            - {name: MLFLOW_DISABLE_TELEMETRY, value: "true"}
+          ports:
+            - {name: http, containerPort: 8001}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+        # Trace store for the agent, on a volume so traces survive restarts.
+        - name: mlflow
+          image: ghcr.io/wajdalmadi/mlops-project1-agent:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - mlflow
+            - server
+            - --host=0.0.0.0
+            - --port=5000
+            - --workers=1
+            - --backend-store-uri=sqlite:////data/mlflow.db
+            - --artifacts-destination=/data/artifacts
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: MLFLOW_DISABLE_TELEMETRY, value: "true"}
+            # Job workers are not needed here and raised memory use to about 2 GB.
+            - {name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION, value: "false"}
+          ports:
+            - {name: mlflow, containerPort: 5000}
+          readinessProbe:
+            tcpSocket: {port: mlflow}
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1536Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: agent-traces}
+        - name: tmp
+          emptyDir: {}

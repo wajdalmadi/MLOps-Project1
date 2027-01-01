@@ -5,12 +5,14 @@ import argparse
 import json
 import os
 import re
+import time
 from pathlib import Path
 from contextlib import nullcontext
 
 import httpx
 from pydantic import ValidationError
 
+from . import metrics
 from .kb import retrieve
 from .tools import BackendError, PredictionInput, predict
 from .guardrails import check_input
@@ -94,6 +96,7 @@ def choose(client, question, docs, span):
 
         if counts and span is not None:
             span.set_attribute("mlflow.chat.tokenUsage", counts)
+        metrics.record_tokens(model, counts)
 
         content = data["choices"][0]["message"]["content"].strip()
 
@@ -160,8 +163,11 @@ def run(question: str, features=None, *, blocked=False, tracing=True, client=Non
 
     with start(name="agent", span_type="AGENT") as root:
 
+        started = time.perf_counter()
+
         def finish(status, message, **extra):
             mark(root, "status_code", status)
+            metrics.record_request(route, status, time.perf_counter() - started)
 
             result = dict(
                 status=status,
@@ -180,10 +186,13 @@ def run(question: str, features=None, *, blocked=False, tracing=True, client=Non
 
             return result
 
+        route = "refused"
+
         # Reject guardrail violations before retrieval and prediction.
         if not guardrail.allowed:
             mark(root, "route", "refused")
             mark(root, "guardrail_reason", guardrail.reason)
+            metrics.GUARDRAIL_BLOCKS.labels(guardrail.reason).inc()
 
             return finish(
                 "refused",
@@ -261,7 +270,8 @@ def run(question: str, features=None, *, blocked=False, tracing=True, client=Non
         ) as http:
 
             with start(name="retrieve", span_type="RETRIEVER") as search:
-                docs = retrieve(query, ar)
+                with metrics.RETRIEVAL_DURATION.time():
+                    docs = retrieve(query, ar)
                 mark(search, "document_ids", list(docs))
 
             if not docs:
@@ -280,6 +290,7 @@ def run(question: str, features=None, *, blocked=False, tracing=True, client=Non
                         result = predict(http, request)
                     except BackendError:
                         mark(tool, "outcome", "unavailable")
+                        metrics.TOOL_CALLS.labels("predict", "unavailable").inc()
 
                         return finish(
                             "api_unavailable",
@@ -290,12 +301,20 @@ def run(question: str, features=None, *, blocked=False, tracing=True, client=Non
 
                     prediction["prediction"] = result.model_dump()
                     mark(tool, "outcome", "ok")
+                    metrics.TOOL_CALLS.labels("predict", "ok").inc()
 
                     if tool is not None:
                         tool.set_outputs(prediction["prediction"])
 
             with start(name="llm", span_type="LLM") as llm:
-                key, state = choose(http, query, docs, llm)
+                # Cost optimisation: with one candidate the answer is already fixed.
+                if len(docs) == 1 and os.getenv("LLM_SKIP_SINGLE_CANDIDATE") == "1":
+                    key, state = next(iter(docs)), "skipped"
+                    metrics.LLM_REQUESTS.labels(state).inc()
+                else:
+                    called = time.perf_counter()
+                    key, state = choose(http, query, docs, llm)
+                    metrics.record_llm(state, time.perf_counter() - called)
                 mark(llm, "llm_status", state)
 
             return finish(

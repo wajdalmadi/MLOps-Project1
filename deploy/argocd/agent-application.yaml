@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: breast-cancer-agent
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/wajdalmadi/MLOps-Project1.git
+    targetRevision: main
+    path: deploy/agent/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

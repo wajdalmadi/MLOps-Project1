@@ -7,3 +7,4 @@ joblib
 pytest
 httpx
 httpx2
+prometheus-client==0.26.0
