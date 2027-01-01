@@ -1,4 +1,4 @@
-name: CI and Container Publish
+﻿name: CI and Container Publish
 
 on:
   pull_request:
@@ -30,10 +30,13 @@ jobs:
           python -m pip install -r requirements.txt ruff
 
       - name: Lint Python files
-        run: ruff check --select E,F app src tests
+        run: ruff check --select E,F app src tests llm/agent.py llm/guardrails.py llm/golden_eval.py
 
       - name: Run API tests
         run: python -m pytest -q
+
+      - name: Run Golden Evaluation
+        run: python -m llm.golden_eval
 
       - name: Scan repository files with Trivy
         run: |
