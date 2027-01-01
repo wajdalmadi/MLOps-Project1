@@ -62,6 +62,8 @@ spec:
           env:
             - {name: HOME, value: /tmp}
             - {name: MLFLOW_DISABLE_TELEMETRY, value: "true"}
+            # Job workers are not needed here and raised memory use to about 2 GB.
+            - {name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION, value: "false"}
           ports:
             - {name: mlflow, containerPort: 5000}
           readinessProbe:

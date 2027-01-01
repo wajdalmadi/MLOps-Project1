@@ -1,0 +1,26 @@
+{
+  "model": "qwen2.5:1.5b",
+  "questions": 6,
+  "single_candidate_questions": 5,
+  "baseline": {
+    "requests": 30,
+    "llm_calls": 30,
+    "input_tokens": 2295.0,
+    "output_tokens": 240.0,
+    "median_seconds": 1.073,
+    "mean_seconds": 1.071,
+    "total_seconds": 32.144,
+    "ollama_cpu_seconds": 30.29
+  },
+  "optimised": {
+    "requests": 30,
+    "llm_calls": 5,
+    "input_tokens": 475.0,
+    "output_tokens": 40.0,
+    "median_seconds": 0.0,
+    "mean_seconds": 0.173,
+    "total_seconds": 5.181,
+    "ollama_cpu_seconds": 4.98
+  },
+  "identical_answers": true
+}

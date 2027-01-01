@@ -82,6 +82,14 @@ jobs:
             --ignorefile /work/.trivyignore \
             --exit-code 1 mlops-project1:ci
 
+      - name: Build agent image for verification
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.agent
+          tags: mlops-project1-agent:ci
+          load: true
+
   publish:
     name: Publish image to GHCR
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

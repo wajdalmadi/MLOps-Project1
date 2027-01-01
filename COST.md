@@ -114,27 +114,44 @@ Measured with the six questions in `scripts/measure_optimization.py`
 The saving depends on the question mix: questions matching several documents,
 including every prediction request, still call the LLM.
 
-### Live before/after (to be filled from a real run)
+### Live before/after
 
-Tokens, latency and Ollama CPU have **not** been measured for this change yet.
-Run on the cluster:
+Measured on 1 January 2027 on Minikube (GitHub Codespaces, 2 CPUs, no GPU)
+against the real Ollama pod with qwen2.5:1.5b. Each phase sent the same six
+questions five times (30 requests), one at a time. Raw output:
+`reports/optimization.json`.
+
+| | Before | After | Change |
+|---|---:|---:|---:|
+| LLM calls | 30 | 5 | -83.3% |
+| Input tokens | 2,295 | 475 | -79.3% |
+| Output tokens | 240 | 40 | -83.3% |
+| Ollama CPU time (s) | 30.29 | 4.98 | -83.6% |
+| Mean latency (s) | 1.071 | 0.173 | -83.8% |
+| Median latency (s) | 1.073 | below 0.001 | see note |
+| Total time (s) | 32.144 | 5.181 | -83.9% |
+| Identical answers | — | yes | |
+
+- CPU time is the change in the Ollama container's own counter
+  (`/sys/fs/cgroup/cpu.stat`), so other pods are not included.
+- The median falls to almost zero because 25 of the 30 requests skip the LLM.
+  The five requests that still call it are not faster; use the mean instead.
+- An earlier run, made while the machine was still busy after loading images,
+  gave 36.72 s and 5.13 s of CPU and the same calls, tokens and answers. The
+  table uses the later, quieter run.
+- Five of these six questions have one candidate, so this mix favours the
+  change. The saving on real traffic depends on its own question mix.
+- "Before" always ran first, after one uncounted warm-up request.
+
+To repeat it:
 
 ```bash
 kubectl port-forward -n llm-serving svc/ollama 11434:11434
-LLM_BASE_URL=http://127.0.0.1:11434/v1 python -m scripts.measure_optimization --repeats 5
+LLM_BASE_URL=http://127.0.0.1:11434/v1 python -m scripts.measure_optimization --repeats 5 --ollama-cpu
 ```
 
 PowerShell: `$env:LLM_BASE_URL="http://127.0.0.1:11434/v1"` first, then the
-`python` command. Copy `reports/optimization.json` into this table.
-
-| | Before | After |
-|---|---:|---:|
-| LLM calls | pending | pending |
-| Input tokens | pending | pending |
-| Output tokens | pending | pending |
-| Median latency (s) | pending | pending |
-| Total time (s) | pending | pending |
-| Identical answers | — | pending |
+`python` command.
 
 For reference, the 28 December live run recorded 84–90 input and 8 output tokens
 per call (`docs/student2-live-verification.md`).

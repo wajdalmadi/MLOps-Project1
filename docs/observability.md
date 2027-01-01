@@ -69,7 +69,19 @@ Kubernetes and without Ollama:
 - `kustomize build` for monitoring and the agent.
 - Trivy misconfiguration and secret scan (vulnerability database unreachable).
 
-**Still to verify on Minikube:** both container images building, all pods
-becoming Ready, the MLflow sidecar under a read-only filesystem, cAdvisor CPU
-and memory panels, Grafana provisioning and rendering, token panels with real
-Ollama, and Argo CD sync.
+### On Minikube, 1 January 2027
+
+Codespaces, 2 CPUs, images built locally from this branch:
+
+- Both images build; the API, agent, MLflow, Ollama, Prometheus and Grafana
+  containers are Ready with no restarts of the API, agent or Ollama.
+- All three Prometheus targets are UP and all five alerts are inactive.
+- 263 predictions sent over 75 s, none failed: client-side p95 16.5 ms and p99
+  64.8 ms through a port-forward, well inside the 250 ms threshold.
+- Every dashboard panel query returns data, including cAdvisor CPU and memory
+  and token counts from real Ollama. Max PSI on unshifted data was 0.04.
+- MLflow runs with a read-only filesystem and stores agent traces. With job
+  execution disabled it used about 400 MiB (peak 909 MiB, limit 1536 MiB).
+
+**Still to verify:** Argo CD sync (not installed on this cluster), how the
+Grafana dashboard looks in a browser, and alerts firing on Minikube.
