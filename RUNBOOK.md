@@ -465,6 +465,14 @@ kubectl apply -f deploy/argocd/agent-application.yaml
 kubectl apply -f argocd/application.yaml
 ```
 
+   The last file turns on auto-sync, pruning and self-healing for the API. To
+   keep syncing by hand, turn them off straight after applying it:
+
+```bash
+kubectl patch application mlops-project1 -n argocd --type merge \
+  -p '{"spec":{"syncPolicy":{"automated":null}}}'
+```
+
 4. Check the result. Every application should be Synced and Healthy:
 
 ```bash
@@ -573,3 +581,56 @@ python scripts/generate_traffic.py --seconds 200 --rate 20
 ### 14.6 Optimisation measurement
 
 See section 3 of Part 2 in `COST.md`.
+
+### 14.7 Sync and rollback
+
+See what Argo CD wants to change before syncing. Refreshing changes nothing:
+
+```bash
+kubectl annotate application mlops-project1 -n argocd \
+  argocd.argoproj.io/refresh=normal --overwrite
+git fetch origin
+git show origin/deployment-gitops:k8s/deployment.yaml | kubectl diff -f -
+```
+
+A removed `argocd.argoproj.io/tracking-id` line and a changed `generation` are
+expected here: Argo CD adds the first itself. Any other line is a real change.
+
+If auto-sync is off for the API, sync it once without deleting anything:
+
+```bash
+REV=$(git rev-parse origin/deployment-gitops)
+kubectl patch application mlops-project1 -n argocd --type merge -p \
+  "{\"operation\":{\"sync\":{\"revision\":\"$REV\",\"prune\":false,\"syncStrategy\":{\"apply\":{\"force\":false}}}}}"
+kubectl get application mlops-project1 -n argocd
+```
+
+To roll back a bad release, undo it in Git, not in the cluster:
+
+1. Find the last good image SHA with `git log -p -- k8s/deployment.yaml` (API, on
+   `deployment-gitops`) or `git log -p -- deploy/agent/base/deployment.yaml`
+   (agent, on `main`).
+2. Put that SHA back through a pull request to the same branch and merge it.
+3. The agent syncs by itself. For the API, use the sync command above if
+   auto-sync is off.
+4. Check `kubectl get applications -n argocd`, `/health` and the Prometheus targets.
+
+Do not roll the API back to an image older than `8edbefc`: it has no `/metrics`.
+The sync command was tested on Minikube; a full rollback has not been rehearsed.
+
+### 14.8 Restart after the Codespace or machine stops
+
+The cluster stops with its host. Do not run `minikube delete`, which erases the
+model, traces and metrics.
+
+```bash
+minikube start
+kubectl wait --for=condition=Ready pods --all -n llm-serving --timeout=600s
+kubectl get pods -A
+kubectl get applications -n argocd
+```
+
+Then start the port-forwards from 14.2 again. Grafana has no volume, so changes
+made in its web page are lost; the dashboard is loaded from Git. The API loses
+its drift window and needs 200 predictions before drift appears. This restart
+has not been rehearsed.
