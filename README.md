@@ -37,7 +37,7 @@ Cost and the measured optimisation: [COST.md](COST.md).
 
 The following diagram illustrates the main stages of Part 1:
 
-![Breast Cancer Classification MLOps Architecture](Screenshot 2027-01-02 040721.png)
+![Breast Cancer Classification MLOps Architecture](architecture.png)
 
 ### Part 1 Overview
 
@@ -47,7 +47,7 @@ The following diagram illustrates the main stages of Part 1:
 4. **Live Prediction:** FastAPI receives prediction requests, validates input features, uses the cached production model, and returns JSON predictions.
 
 ### Part 2
-
+![Breast Cancer Classification MLOps Architecture](Screenshot.png)
 ```mermaid
 flowchart LR
   User([User]) -->|POST /ask| Guard
