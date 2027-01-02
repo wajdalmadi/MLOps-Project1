@@ -37,7 +37,7 @@ Cost and the measured optimisation: [COST.md](COST.md).
 
 The following diagram illustrates the main stages of Part 1:
 
-![Breast Cancer Classification MLOps Architecture](architecture.png)
+![Breast Cancer Classification MLOps Architecture](Screenshot 2027-01-02 040721.png)
 
 ### Part 1 Overview
 
