@@ -23,7 +23,7 @@ The deployment uses the community-maintained [Alpine Ollama CPU image](https://h
 
 ## Deploy through GitOps
 
-Merge this branch to `main` after the Part 1 backend PR has merged. The Application points at `main`, so it cannot sync this branch before merge. From the group repository root:
+The Application follows `main`, so changes deploy after they are merged. From the group repository root:
 
 ```bash
 minikube status
@@ -35,7 +35,7 @@ kubectl -n llm-serving rollout status deployment/ollama --timeout=1200s
 kubectl -n llm-serving get pods,svc,pvc
 ```
 
-The init container downloads the model to the PVC on the first start. Inspect progress with `kubectl -n llm-serving logs deployment/ollama -c download-model`. If the pod is pending, inspect `kubectl -n llm-serving describe pod -l app=ollama` and check storage and memory. The existing cluster may have other workloads running, so check `kubectl top nodes` and `free -h` before starting inference. Argo CD applies the manifests from Git. Change the model in `kustomization.yaml` in a PR. Kustomize changes the ConfigMap name, which updates the pod template and reruns the init container.
+The init container downloads the model to the PVC on the first start. Inspect progress with `kubectl -n llm-serving logs deployment/ollama -c download-model`. If the pod is pending, inspect `kubectl -n llm-serving describe pod -l app=ollama` and check storage and memory. The existing cluster may have other workloads running, so check `docker stats --no-stream minikube` and `free -h` before starting inference. Argo CD applies the manifests from Git. Change the model in `kustomization.yaml` in a PR. Kustomize changes the ConfigMap name, which updates the pod template and reruns the init container.
 
 ## Test and hand off
 
