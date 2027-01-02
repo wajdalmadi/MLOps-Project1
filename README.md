@@ -1,7 +1,7 @@
 # Breast Cancer Classification: Production-Grade MLOps Project
 
 **Course:** AI381 Machine Learning Operations (MLOps)  
-**Project:** Project Part 1 Production-Grade ML Service
+**Project:** Part 1, a production-grade ML service; Part 2, an LLM agent with observability and FinOps
 
 ---
 
@@ -14,6 +14,22 @@ The system covers the complete machine learning lifecycle, from dataset preparat
 The application provides a REST API that predicts whether a breast cancer tumor is **Malignant** or **Benign** based on 30 numerical input features.
 
 > **Disclaimer:** This project is developed for educational purposes and is not intended for clinical diagnosis or medical decision-making.
+
+### Part 2 at a glance
+
+Part 2 adds an agent that answers questions about the service and can call the
+prediction API. It uses a self-hosted LLM and is monitored end to end.
+
+| Component | Namespace | Manifests | Argo CD application |
+|---|---|---|---|
+| Prediction API | `default` | `k8s/` | `mlops-project1` |
+| Agent and MLflow traces | `agent` | `deploy/agent/base` | `breast-cancer-agent` |
+| Ollama (`qwen2.5:1.5b`) | `llm-serving` | `deploy/llm/base` | `breast-cancer-llm` |
+| Prometheus and Grafana | `monitoring` | `monitoring/` | `monitoring` |
+
+Deploy the whole stack with [RUNBOOK.md, section 14](RUNBOOK.md#14-part-2-monitoring-and-agent-operations).
+SLOs, alerts and drift: [docs/observability.md](docs/observability.md).
+Cost and the measured optimisation: [COST.md](COST.md).
 
 ## 2. System Architecture
 
@@ -152,13 +168,18 @@ Automated API tests are implemented using Pytest.
 
 **Test directory:** `tests/`
 
-The project includes 13 API tests covering service behavior and input validation.
+The project includes 58 tests. 13 cover the API; the others cover the agent,
+guardrails, LLM benchmark helpers and monitoring.
 
 Run the tests using:
 
 ```bash
+pip install -r requirements.txt -r llm/requirements.txt
 python -m pytest -q
+python -m llm.golden_eval
 ```
+
+The golden evaluation runs 25 agent cases and fails below a score of 0.9.
 
 ## 7. Docker Containerization
 
@@ -219,18 +240,21 @@ GitHub Actions automates the project's quality and delivery workflow.
 The `verify` job performs the following steps:
 
 1. Code linting with Ruff.
-2. Automated API tests with Pytest.
-3. Trivy repository filesystem scanning.
-4. Docker image building.
-5. Trivy container image scanning.
+2. Automated tests with Pytest.
+3. Golden evaluation of the agent.
+4. Prometheus alert rule tests and Kubernetes manifest rendering.
+5. Trivy repository filesystem scanning.
+6. API image building and Trivy image scanning.
+7. Agent image building.
 
-After the `verify` job succeeds, the separate `publish` job publishes the Docker image to GitHub Container Registry (GHCR) on pushes to the `main` branch.
+After the `verify` job succeeds, the `publish` and `publish-agent` jobs publish both images to GitHub Container Registry (GHCR) on pushes to the `main` branch, tagged `latest` and with the commit SHA.
 
 The workflow uses the GitHub-provided `GITHUB_TOKEN` with the required package permissions.
 
-The project image is published to:
+The images are published to:
 
-`ghcr.io/wajdalmadi/mlops-project1`
+- `ghcr.io/wajdalmadi/mlops-project1`
+- `ghcr.io/wajdalmadi/mlops-project1-agent`
 
 The automated workflow validates the application and container image before publishing.
 
@@ -269,11 +293,11 @@ The Kubernetes deployment applies additional security settings:
 
 Argo CD manages the Kubernetes deployment using the GitOps approach.
 
-The Argo CD application configuration is located at:
+Four applications are defined: `argocd/application.yaml` (API),
+`argocd/monitoring-application.yaml`, `deploy/argocd/agent-application.yaml` and
+`deploy/argocd/llm-application.yaml`. The last three follow `main`.
 
-`argocd/application.yaml`
-
-It monitors:
+The API application monitors:
 
 - **Repository:** `https://github.com/wajdalmadi/MLOps-Project1.git`
 - **Branch:** `deployment-gitops`
@@ -365,6 +389,9 @@ The project includes the following documentation files:
 | [RUNBOOK.md](RUNBOOK.md) | Operational procedures, deployment, verification, and troubleshooting |
 | [COST.md](COST.md) | Infrastructure cost analysis and cost assumptions |
 | [API.md](API.md) | API endpoints, input format, and response details |
+| [docs/observability.md](docs/observability.md) | SLOs, alerts, drift method, and what was verified |
+| [docs/llm-serving.md](docs/llm-serving.md) | Ollama deployment |
+| [llm/README.md](llm/README.md) | Agent |
 | [DOCKER.md](DOCKER.md) | Docker build and container execution instructions |
 | [architecture.png](architecture.png) | End-to-end MLOps architecture diagram |
 
@@ -380,17 +407,36 @@ MLOps-Project1/
 │
 ├── app/
 │   ├── main.py
+│   ├── monitoring.py
 │   └── schemas.py
 │
 ├── argocd/
-│   └── application.yaml
+│   ├── application.yaml
+│   └── monitoring-application.yaml
+│
+├── deploy/
+│   ├── agent/base/
+│   ├── argocd/
+│   └── llm/base/
+│
+├── docs/
 │
 ├── k8s/
 │   ├── deployment.yaml
 │   └── service.yaml
 │
+├── llm/
+│
 ├── models/
 │   └── production_model.joblib
+│
+├── monitoring/
+│   ├── grafana/
+│   └── prometheus/
+│
+├── reports/
+│
+├── scripts/
 │
 ├── screenshots/
 │
@@ -409,6 +455,7 @@ MLOps-Project1/
 ├── COST.md
 ├── DOCKER.md
 ├── Dockerfile
+├── Dockerfile.agent
 ├── README.md
 ├── RUNBOOK.md
 ├── architecture.png
