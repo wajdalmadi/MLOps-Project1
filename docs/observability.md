@@ -83,5 +83,32 @@ Codespaces, 2 CPUs, images built locally from this branch:
 - MLflow runs with a read-only filesystem and stores agent traces. With job
   execution disabled it used about 400 MiB (peak 909 MiB, limit 1536 MiB).
 
-**Still to verify:** Argo CD sync (not installed on this cluster), how the
-Grafana dashboard looks in a browser, and alerts firing on Minikube.
+### Argo CD and alerts on Minikube, 1-2 January 2027 (UTC)
+
+Published images from merge commit `8edbefc`, Argo CD v3.6.7:
+
+- All four applications are Synced and Healthy: `monitoring`,
+  `breast-cancer-llm` and `breast-cancer-agent` from `main`, and
+  `mlops-project1` (the API) from `deployment-gitops`.
+- The API was synced once by hand at commit `3594519`, after PR #10 replaced an
+  old image that had no `/metrics`. The pod did not restart, `/health` and
+  `/predict` returned 200, and the API target stayed UP.
+- Auto-sync is off for `mlops-project1` on this cluster, so new commits to
+  `deployment-gitops` need a manual sync. `argocd/application.yaml` turns
+  auto-sync, pruning and self-healing on when it is applied.
+- Two faults were injected together at 23:47:46 (RUNBOOK 14.4 and 14.5):
+
+| Alert | Pending seen | Firing seen | Cleared after restore |
+|---|---|---|---|
+| ApiLatencySLOBreach | 23:48:25 | 23:53:32 | 23:56:37 |
+| LlmSelectionFailing | 23:49:03 | 23:51:17 | 23:56:18 |
+
+- Times come from checks about 19 seconds apart. Restore was at 23:53:33.
+- The share of requests within 250 ms fell to 61-71% (target 95%).
+- During the Ollama outage the agent still answered, with
+  `llm_status=unavailable`. The API and agent did not restart.
+
+**Still to verify:** how the Grafana dashboard looks in a browser, and the
+RUNBOOK 14.1 setup on an empty cluster. ApiErrorBudgetFastBurn, ScrapeTargetDown
+and FeatureDriftHigh have not been fired on Minikube; the last two fired in the
+earlier local run, and the first is covered by the rule test only.

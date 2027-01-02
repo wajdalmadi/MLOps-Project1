@@ -20,7 +20,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: agent
-          image: ghcr.io/wajdalmadi/mlops-project1-agent:latest
+          image: ghcr.io/wajdalmadi/mlops-project1-agent:8edbefcae2a7dd976aa5aa7b2d6e66dfb10fbc95
           imagePullPolicy: IfNotPresent
           env:
             - {name: API_BASE_URL, value: "http://breast-cancer-api.default.svc.cluster.local:8000"}
@@ -49,7 +49,7 @@ spec:
             - {name: tmp, mountPath: /tmp}
         # Trace store for the agent, on a volume so traces survive restarts.
         - name: mlflow
-          image: ghcr.io/wajdalmadi/mlops-project1-agent:latest
+          image: ghcr.io/wajdalmadi/mlops-project1-agent:8edbefcae2a7dd976aa5aa7b2d6e66dfb10fbc95
           imagePullPolicy: IfNotPresent
           command:
             - mlflow

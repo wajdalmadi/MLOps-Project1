@@ -146,7 +146,13 @@ From the repository root, execute:
 python -m pytest -q
 ```
 
-The project includes 13 API tests covering service behavior and input validation.
+The project includes 58 tests (13 for the API). Install both requirement files
+first, and run the agent's golden evaluation as well:
+
+```bash
+pip install -r requirements.txt -r llm/requirements.txt
+python -m llm.golden_eval
+```
 
 A successful test execution should report that all tests passed.
 
@@ -305,8 +311,9 @@ The Service exposes the API internally within the Kubernetes cluster.
 ## 9. GitOps Operations with Argo CD
 
 Argo CD manages the Kubernetes deployment using the GitOps approach.
+To install it and register all four applications, see section 14.1.
 
-The application configuration is stored at:
+The API application configuration is stored at:
 
 ```text
 argocd/application.yaml
@@ -423,30 +430,65 @@ SLOs, alert conditions and drift method: `docs/observability.md`.
 
 ### 14.1 First deployment
 
-1. Merge the branch into `main` through a pull request. CI publishes the API and
-   agent images tagged with the merge commit SHA.
-2. In GitHub, open Packages, `mlops-project1-agent`, and make it public (new
-   packages are private, and the cluster has no pull secret).
-3. In `deploy/agent/base/deployment.yaml` on `main`, replace both `:latest` tags
-   with the SHA.
-4. On `deployment-gitops`, set the API image in `k8s/deployment.yaml` to the same
-   SHA and add the `resources` block from `main`. Argo CD deploys the API from
-   this branch, not from `main`.
-5. Create the Grafana secret (never commit it):
+Run from the repository root in bash. Use at least 2 CPUs and 4 GiB for Minikube.
+
+1. Start the cluster and create the Grafana secret (never commit it):
 
 ```bash
+minikube start --driver=docker --cpus=2 --memory=4096
 kubectl create namespace monitoring
+read -rsp 'Grafana password: ' GP && echo
 kubectl create secret generic grafana-admin -n monitoring \
-  --from-literal=user=admin --from-literal=password='<choose one>'
+  --from-literal=user=admin --from-literal=password="$GP"; unset GP
 ```
 
-6. Register the applications:
+2. Install Argo CD. `--server-side` is needed because one CRD is too large for a
+   normal apply. The last command stops parts this project does not use, to save
+   memory:
+
+```bash
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+kubectl scale -n argocd --replicas=0 deploy/argocd-dex-server \
+  deploy/argocd-notifications-controller deploy/argocd-applicationset-controller
+kubectl rollout status -n argocd deploy/argocd-repo-server --timeout=240s
+kubectl rollout status -n argocd statefulset/argocd-application-controller --timeout=240s
+```
+
+3. Register the applications. Ollama downloads its model on first start:
 
 ```bash
 kubectl apply -f argocd/monitoring-application.yaml
+kubectl apply -f deploy/argocd/llm-application.yaml
 kubectl apply -f deploy/argocd/agent-application.yaml
+kubectl apply -f argocd/application.yaml
+```
+
+4. Check the result. Every application should be Synced and Healthy:
+
+```bash
 kubectl get applications -n argocd
 kubectl get pods -A
+kubectl get --raw '/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/api/v1/targets?state=active' \
+  | python3 -c "import json,sys; [print(t['labels']['job'], t['health']) for t in json.load(sys.stdin)['data']['activeTargets']]"
+```
+
+**Releasing a new version.** CI tags both images with the merge commit SHA.
+
+- Agent: put the SHA in both `image:` lines of `deploy/agent/base/deployment.yaml`
+  through a pull request to `main`.
+- API: put the SHA in `k8s/deployment.yaml` on `deployment-gitops`. Argo CD
+  deploys the API from that branch, **not** from `main`. Images older than
+  `8edbefc` have no `/metrics`, so the API target would be DOWN.
+
+To deploy without Argo CD:
+
+```bash
+kubectl apply -k deploy/llm/base
+kubectl apply -f k8s/
+kubectl apply -k deploy/agent/base
+kubectl apply -k monitoring
 ```
 
 ### 14.2 Access (one terminal each)
@@ -457,6 +499,10 @@ kubectl port-forward -n agent svc/breast-cancer-agent 8001:8001 5000:5000
 kubectl port-forward -n monitoring svc/prometheus 9090:9090
 kubectl port-forward -n monitoring svc/grafana 3000:3000
 ```
+
+Argo CD UI: `kubectl port-forward -n argocd svc/argocd-server 8080:443`, then
+https://localhost:8080, user `admin`. Get the first password with
+`kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d`.
 
 Grafana: http://localhost:3000. Prometheus: http://localhost:9090/targets and
 `/alerts`. MLflow traces: http://localhost:5000, experiment `AI381-Agent`.
@@ -502,6 +548,28 @@ kubectl patch application breast-cancer-llm -n argocd --type merge \
 For a drift fault: `python scripts/generate_traffic.py --seconds 420 --shift 1.3`,
 and restart the API deployment afterwards to clear the window.
 
-### 14.5 Optimisation measurement
+### 14.5 Demo fault: latency SLO
+
+This slows the running API container by cutting its CPU limit in place. It does
+not restart the pod or change Git, and the fault ends if the pod is replaced.
+Keep the API and agent port-forwards from 14.2 open.
+
+```bash
+POD=$(kubectl get pod -l app=breast-cancer-api -o jsonpath='{.items[0].metadata.name}')
+kubectl patch pod "$POD" --subresource resize --patch \
+  '{"spec":{"containers":[{"name":"api","resources":{"requests":{"cpu":"20m"},"limits":{"cpu":"20m"}}}]}}'
+python scripts/generate_traffic.py --seconds 420
+```
+
+`ApiLatencySLOBreach` is pending within a minute and fires about 5 minutes
+later. Restore, then send faster traffic so the alert clears sooner:
+
+```bash
+kubectl patch pod "$POD" --subresource resize --patch \
+  '{"spec":{"containers":[{"name":"api","resources":{"requests":{"cpu":"100m"},"limits":{"cpu":"500m"}}}]}}'
+python scripts/generate_traffic.py --seconds 200 --rate 20
+```
+
+### 14.6 Optimisation measurement
 
 See section 3 of Part 2 in `COST.md`.
